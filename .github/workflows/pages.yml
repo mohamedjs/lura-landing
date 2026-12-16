@@ -1,0 +1,37 @@
+# Deploys site/ to GitHub Pages, with the latest Lura release's download links.
+name: Landing page
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * *"   # refresh the download links daily
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Latest release (download buttons)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" \
+            https://api.github.com/repos/mohamedjs/lura/releases/latest -o site/release.json \
+            || echo "warning: no release.json; the page will ask the GitHub API"
+          touch site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
